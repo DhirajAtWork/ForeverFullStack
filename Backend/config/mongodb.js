@@ -6,10 +6,6 @@ const connectDB = async () => {
   if (isConnected) return;
 
   try {
-    mongoose.connection.on("connected", () => {
-      console.log("DB Connected successfully");
-    });
-
     const baseUrl = process.env.MONGODB_URL?.replace(/\/+$/, "");
 
     await mongoose.connect(`${baseUrl}/e-commerce`, {
@@ -17,6 +13,7 @@ const connectDB = async () => {
     });
 
     isConnected = true;
+    console.log("DB Connected successfully");
   } catch (error) {
     console.error("MongoDB connection error:", error);
   }

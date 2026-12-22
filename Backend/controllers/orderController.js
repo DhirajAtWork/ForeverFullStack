@@ -1,18 +1,28 @@
 import { orderModel } from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
 import Stripe from "stripe";
-import razorpay from "razorpay";
-
-// Gateway Initialize
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-const razorpayInstance = new razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET,
-});
+import Razorpay from "razorpay";
 
 const currency = "inr";
 const deliveryCharges = 10;
+
+// Lazy-initialize gateways so missing env vars don't crash startup
+const getStripe = () => {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error("STRIPE_SECRET_KEY is missing in environment variables");
+  }
+  return new Stripe(process.env.STRIPE_SECRET_KEY);
+};
+
+const getRazorpay = () => {
+  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+    throw new Error("Razorpay keys are missing in environment variables");
+  }
+  return new Razorpay({
+    key_id: process.env.RAZORPAY_KEY_ID,
+    key_secret: process.env.RAZORPAY_KEY_SECRET,
+  });
+};
 
 // placing order using COD
 export const placeOrder = async (req, res) => {
@@ -30,14 +40,10 @@ export const placeOrder = async (req, res) => {
     };
 
     const newOrder = new orderModel(orderData);
-
     await newOrder.save();
-
     await userModel.findByIdAndUpdate(userId, { cartData: {} });
 
     res.json({ success: true, message: "Order Placed" });
-
-    // orderModel;
   } catch (error) {
     res.json({ success: false, message: error.message });
   }
@@ -46,6 +52,7 @@ export const placeOrder = async (req, res) => {
 // placing order using Stripe
 export const placeOrderStripe = async (req, res) => {
   try {
+    const stripe = getStripe();
     const { userId, items, amount, address } = req.body;
     const { origin } = req.headers;
 
@@ -60,12 +67,11 @@ export const placeOrderStripe = async (req, res) => {
     };
 
     const newOrder = new orderModel(orderData);
-
     await newOrder.save();
 
     const line_items = items.map((item) => ({
       price_data: {
-        currency: currency,
+        currency,
         product_data: {
           name: item.name,
         },
@@ -76,7 +82,7 @@ export const placeOrderStripe = async (req, res) => {
 
     line_items.push({
       price_data: {
-        currency: currency,
+        currency,
         product_data: {
           name: "Delivery Charges",
         },
@@ -99,7 +105,6 @@ export const placeOrderStripe = async (req, res) => {
 };
 
 // verify Stripe
-
 export const verifyStripe = async (req, res) => {
   const { userId, orderId, success } = req.body;
   try {
@@ -119,7 +124,9 @@ export const verifyStripe = async (req, res) => {
 // placing order using Razorpay
 export const placeOrderRazorpay = async (req, res) => {
   try {
+    const razorpayInstance = getRazorpay();
     const { userId, items, amount, address } = req.body;
+
     const orderData = {
       userId,
       items,
@@ -131,7 +138,6 @@ export const placeOrderRazorpay = async (req, res) => {
     };
 
     const newOrder = new orderModel(orderData);
-
     await newOrder.save();
 
     const options = {
@@ -140,14 +146,8 @@ export const placeOrderRazorpay = async (req, res) => {
       receipt: newOrder._id.toString(),
     };
 
-    await razorpayInstance.orders.create(options, (err, order) => {
-      if (err) {
-        console.log(err);
-        return res.json({ success: false, message: err });
-      }
-
-      res.json({ success: true, order });
-    });
+    const order = await razorpayInstance.orders.create(options);
+    res.json({ success: true, order });
   } catch (error) {
     res.json({ success: false, message: error.message });
   }
@@ -155,8 +155,7 @@ export const placeOrderRazorpay = async (req, res) => {
 
 export const verifyRazorpay = async (req, res) => {
   try {
-    console.log(req.body);
-
+    const razorpayInstance = getRazorpay();
     const {
       userId,
       response: { razorpay_order_id },
@@ -177,11 +176,9 @@ export const verifyRazorpay = async (req, res) => {
 };
 
 // All Orders data for admin panel
-
 export const allOrders = async (req, res) => {
   try {
     const orders = await orderModel.find({});
-
     res.json({ success: true, orders });
   } catch (error) {
     res.json({ success: false, message: error.message });

@@ -1,16 +1,24 @@
 import mongoose from "mongoose";
 
+let isConnected = false;
+
 const connectDB = async () => {
+  if (isConnected) return;
+
   try {
     mongoose.connection.on("connected", () => {
-      console.log("DB Connected sucessfully");
+      console.log("DB Connected successfully");
     });
-    await mongoose.connect(`${process.env.MONGODB_URL}/e-commerce`, {
+
+    const baseUrl = process.env.MONGODB_URL?.replace(/\/+$/, "");
+
+    await mongoose.connect(`${baseUrl}/e-commerce`, {
       serverSelectionTimeoutMS: 5000,
     });
+
+    isConnected = true;
   } catch (error) {
-    console.log(error);
-    process.exit(1);
+    console.error("MongoDB connection error:", error);
   }
 };
 

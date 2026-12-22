@@ -25,7 +25,7 @@ export const addProduct = async (req, res) => {
 
     const imagesUrl = await Promise.all(
       images.map(async (item) => {
-        let result = await cloudinary.uploader.upload(item.path, {
+        const result = await cloudinary.uploader.upload(item.path, {
           resource_type: "image",
         });
         return result.secure_url;
@@ -39,15 +39,12 @@ export const addProduct = async (req, res) => {
       subCategory,
       price: Number(price),
       sizes: JSON.parse(sizes),
-      bestseller: bestseller === "true" ? true : false,
+      bestseller: bestseller === "true",
       image: imagesUrl,
       date: Date.now(),
     };
 
-    console.log(productData);
-
     const product = new productModel(productData);
-
     await product.save();
 
     res.json({ success: true, message: "Product Added" });
@@ -57,35 +54,33 @@ export const addProduct = async (req, res) => {
   }
 };
 
-// function of listing products
+// function for listing products
 export const listProducts = async (req, res) => {
   try {
     const products = await productModel.find({});
     res.json({ success: true, products });
   } catch (error) {
-    res.json({ success: false, error: error.message });
+    res.json({ success: false, message: error.message });
   }
 };
 
 // function for removing products
-
 export const removeProduct = async (req, res) => {
   try {
     await productModel.findByIdAndDelete(req.body.id);
-
     res.json({ success: true, message: "Product successfully removed" });
   } catch (error) {
-    res.json({ success: false, error: error.message });
+    res.json({ success: false, message: error.message });
   }
 };
 
-// function for single product Info
+// function for single product info
 export const singleProduct = async (req, res) => {
   try {
     const { productId } = req.body;
     const product = await productModel.findById(productId);
     res.json({ success: true, product });
   } catch (error) {
-    res.json({ success: false, error: error.message });
+    res.json({ success: false, message: error.message });
   }
 };
